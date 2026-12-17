@@ -61,7 +61,7 @@ data class Torrent(
     val addedAt: Long,
     val video: String?,
 ) {
-    /** Торрент остановлен пользователем, кнопка должна показывать «продолжить». */
+    /** Stopped by the user, so the button should offer to resume. */
     val stopped get() = phase == Phase.Paused || phase == Phase.Done || phase == Phase.Error
     val working get() = phase == Phase.Metadata || phase == Phase.Checking || phase == Phase.Downloading
 }
@@ -73,15 +73,15 @@ data class FileRow(val index: Int, val path: String, val size: Long, val done: L
 
 data class FileMeta(val index: Int, val path: String, val size: Long)
 
-/** Торрент, который открыли, но ещё не подтвердили загрузку. */
+/** A torrent that was opened but not yet confirmed for download. */
 data class Pending(val source: String, val isMagnet: Boolean, val name: String, val files: List<FileMeta>)
 
 val VIDEO_EXT = setOf("mkv", "mp4", "avi", "mov", "m4v", "webm", "ts", "m2ts", "wmv", "mpg", "mpeg", "3gp", "flv")
 fun isVideo(path: String) = path.substringAfterLast('.', "").lowercase() in VIDEO_EXT
 
 /**
- * Обёртка над libtorrent. Всё обращение к сессии идёт через один поток [exec],
- * поэтому нативные вызовы никогда не блокируют интерфейс.
+ * Wrapper around libtorrent. All session access goes through the single [exec] thread,
+ * so native calls never block the UI.
  */
 object Engine {
     private const val TAG = "Engine"
@@ -93,7 +93,7 @@ object Engine {
     val torrents = MutableStateFlow<List<Torrent>?>(null)
     val files = MutableStateFlow<List<FileRow>>(emptyList())
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    /** Названия только что докачанных торрентов — для уведомлений. */
+    /** Key and name of torrents that have just finished, for notifications. */
     val completed = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 16)
 
     private val exec = Executors.newSingleThreadScheduledExecutor { Thread(it, "engine") }
@@ -107,11 +107,11 @@ object Engine {
     private val sm = SessionManager()
     private lateinit var session: SessionHandle
     private var detailKey: String? = null
-    /** Magnet, для которого сейчас открыто окно добавления: ссылка и временный торрент без загрузки файлов. */
+    /** The magnet shown in the add sheet: its link and a temporary torrent that downloads no files. */
     private var probe: Pair<String, TorrentHandle>? = null
-    /** Тот же [Pending], но уже со списком файлов. */
+    /** The same [Pending], once its file list is known. */
     val resolved = MutableStateFlow<Pending?>(null)
-    /** Magnet-ссылка, торрент которой уже есть в списке. */
+    /** A magnet link whose torrent is already in the list. */
     val duplicate = MutableStateFlow<String?>(null)
     private var onWifi = false
     private var network: Network? = null
@@ -119,7 +119,7 @@ object Engine {
     private var ticks = 0
     private var started = false
 
-    // ---- настройки ----
+    // ---- settings ----
     val defaultFolder: String
         get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Torrent").path
     var folder: String
@@ -131,7 +131,7 @@ object Engine {
     var seed: Boolean
         get() = prefs.getBoolean("seed", true)
         set(v) { prefs.edit().putBoolean("seed", v).apply(); post { if (!v) stopSeeding() } }
-    /** Лимиты в КБ/с, 0 — без ограничений. */
+    /** Limits in KB/s, 0 means unlimited. */
     var downLimit: Int
         get() = prefs.getInt("down", 0)
         set(v) { prefs.edit().putInt("down", v).apply(); post { sm.applySettings(settings()) } }
@@ -173,7 +173,7 @@ object Engine {
         }, 1, 1, TimeUnit.SECONDS)
     }
 
-    /** Сразу после включения телефона память может быть ещё не подключена. */
+    /** Right after boot the shared storage may not be mounted yet. */
     private fun waitForStorage() {
         repeat(60) {
             if (Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED) return
@@ -190,7 +190,7 @@ object Engine {
         .connectionsLimit(200)
         .setBoolean(settings_pack.bool_types.dont_count_slow_torrents.swigValue(), true)
 
-    // ---- восстановление и сохранение ----
+    // ---- restore and save ----
     private fun restore() {
         for (f in resumeDir.listFiles().orEmpty()) {
             if (f.extension != "resume") continue
@@ -213,7 +213,7 @@ object Engine {
         val ec = ErrorCode(error_code())
         val h = session.addTorrent(p, ec)
         if (ec.isError || !h.isValid) {
-            messages.tryEmit("Не удалось добавить: ${ec.message}")
+            messages.tryEmit(str(R.string.add_failed, ec.message))
             return null
         }
         return Entry(key, h).also { entries[key] = it }
@@ -243,7 +243,7 @@ object Engine {
             AlertType.TORRENT_CHECKED.swig(),
         )
 
-        // Вызывается из потока libtorrent; данные алерта живут только до выхода из метода.
+        // Called on the libtorrent thread; alert data is only valid until this method returns.
         override fun alert(a: Alert<*>) {
             try {
                 val h = (a as TorrentAlert<*>).handle()
@@ -272,7 +272,7 @@ object Engine {
 
     private fun finished(e: Entry) {
         val s = e.handle.status()
-        // Событие приходит и после перезапуска: сообщаем только о том, что скачано сейчас.
+        // This also fires after a restart, so only report torrents that finished just now.
         val marker = File(resumeDir, "${e.key}.done")
         if (!marker.exists() && s.totalWanted() > 0) {
             marker.createNewFile()
@@ -287,7 +287,7 @@ object Engine {
 
     private fun stopSeeding() = entries.values.forEach { if (it.handle.status().isFinished) halt(it) }
 
-    // ---- сеть ----
+    // ---- network ----
     private fun watchNetwork() {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -307,14 +307,14 @@ object Engine {
 
     private fun applyNetwork() {
         held = wifiOnly && !onWifi
-        // Сверяемся с самой сессией, а не со своим флагом: они могут разойтись.
+        // Compare with the session itself rather than our own flag: the two can diverge.
         if (sm.isPaused == held) return
         Log.i(TAG, "session paused=${!held} -> $held")
         if (held) sm.pause() else sm.resume()
     }
 
-    // ---- добавление ----
-    /** Разбирает .torrent. Вызывать не из главного потока. */
+    // ---- adding ----
+    /** Parses a .torrent file. Do not call on the main thread. */
     fun parseFile(bytes: ByteArray): Pending? {
         val f = File.createTempFile("open", ".torrent", app.cacheDir)
         f.writeBytes(bytes)
@@ -349,7 +349,7 @@ object Engine {
 
     fun discard(p: Pending) { if (p.isMagnet) post { dropProbe(p.source) } else File(p.source).delete() }
 
-    /** Запрашивает у раздающих список файлов magnet-ссылки, ничего не скачивая. */
+    /** Asks peers for a magnet link's file list without downloading anything. */
     fun lookUp(p: Pending) = post {
         probe?.let { dropProbe(it.first) }
         val params = AddTorrentParams.parseMagnetUri(p.source)
@@ -376,11 +376,11 @@ object Engine {
         sm.remove(h, SessionHandle.DELETE_PARTFILE)
     }
 
-    /** [wanted] — индексы выбранных файлов; если список ещё не получен, качается всё. */
+    /** [wanted] holds the selected file indexes; if the list is not known yet, everything is downloaded. */
     fun add(p: Pending, dir: String, wanted: Set<Int>) = post {
         val params = if (p.isMagnet) AddTorrentParams.parseMagnetUri(p.source) else load(p.source) ?: return@post
         if (p.isMagnet) {
-            // Передаём настоящему торренту уже найденное: описание и адреса раздающих.
+            // Hand over what was already found to the real torrent: metadata and peer addresses.
             probe?.takeIf { it.first == p.source }?.second?.let { h ->
                 if (p.files.isNotEmpty()) h.torrentFile()?.let { params.torrentInfo = it }
                 params.peers(h.peerInfo().mapNotNull(::endpoint))
@@ -388,11 +388,11 @@ object Engine {
             dropProbe(p.source)
         } else File(p.source).delete()
         if (!File(dir).isDirectory && !File(dir).mkdirs()) {
-            messages.tryEmit("Нет доступа к папке $dir")
+            messages.tryEmit(str(R.string.no_folder_access, dir))
             return@post
         }
         if (keyOf(params.infoHashes) in entries) {
-            messages.tryEmit("Этот торрент уже есть в списке")
+            messages.tryEmit(str(R.string.already_added))
             return@post
         }
         params.savePath = dir
@@ -412,7 +412,7 @@ object Engine {
         TcpEndpoint(ip.substringBeforeLast(':').trim('[', ']'), ip.substringAfterLast(':').toInt())
     } catch (e: Exception) { null }
 
-    // ---- управление ----
+    // ---- control ----
     private fun halt(e: Entry) {
         e.handle.unsetFlags(TorrentFlags.AUTO_MANAGED)
         e.handle.pause()
@@ -471,7 +471,7 @@ object Engine {
         poll()
     }
 
-    // ---- опрос состояния ----
+    // ---- state polling ----
     private fun listFiles(ti: TorrentInfo): List<FileMeta> {
         val fs = ti.files()
         return (0 until fs.numFiles()).filter { !fs.padFileAt(it) }
@@ -482,7 +482,7 @@ object Engine {
         ?: e.handle.torrentFile()?.takeIf { it.isValid }?.let { ti -> listFiles(ti).also { e.files = it } }
         ?: emptyList()
 
-    /** Начало и конец видео качаем первыми: нужны для обложки и просмотра до конца загрузки. */
+    /** Fetch the start and end of a video first: needed for the thumbnail and for early playback. */
     private fun preview(e: Entry) {
         val ti = e.handle.torrentFile() ?: return
         val main = mainVideo(e) ?: return

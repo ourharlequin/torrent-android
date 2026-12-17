@@ -29,18 +29,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        initStrings(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel("progress", "Ход загрузки", NotificationManager.IMPORTANCE_LOW))
+            NotificationChannel("progress", str(R.string.channel_progress), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(
-            NotificationChannel("done", "Загрузка завершена", NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel("done", str(R.string.download_complete), NotificationManager.IMPORTANCE_DEFAULT))
         Thumbs.init(this)
         Engine.start(this)
         CoroutineScope(Dispatchers.Default).launch {
             Engine.completed.collect { (key, name) ->
                 nm.notify(key.hashCode(), NotificationCompat.Builder(this@App, "done")
                     .setSmallIcon(R.drawable.ic_download)
-                    .setContentTitle("Загрузка завершена")
+                    .setContentTitle(str(R.string.download_complete))
                     .setContentText(name)
                     .setAutoCancel(true)
                     .setContentIntent(openApp(this@App, key))
@@ -56,8 +57,8 @@ fun openApp(c: Context, key: String? = null): PendingIntent = PendingIntent.getA
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
 /**
- * Движок запускается в [App]; здесь только ждём восстановления списка и поднимаем сервис,
- * пока система разрешает старт из фона.
+ * [App] starts the engine; here we only wait for the list to be restored and start the service
+ * while the system still allows a background start.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -74,7 +75,7 @@ class BootReceiver : BroadcastReceiver() {
     }
 }
 
-/** Держит процесс живым, пока есть что качать или раздавать. */
+/** Keeps the process alive while there is something to download or seed. */
 class TorrentService : Service() {
     private val scope = MainScope()
     private lateinit var cpu: PowerManager.WakeLock
@@ -95,7 +96,7 @@ class TorrentService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(ID, build("Запуск…", "", -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(ID, build(str(R.string.starting), "", -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } catch (e: IllegalStateException) {
             Log.w("Service", "foreground not allowed", e)
             stopSelf()
@@ -110,7 +111,7 @@ class TorrentService : Service() {
         val active = list.filter { !it.stopped }
         if (active.isEmpty()) {
             release()
-            // Небольшая задержка, чтобы не гасить сервис между паузой и продолжением.
+            // Short delay so the service survives a quick pause and resume.
             if (stopping == null) stopping = scope.launch { delay(2000); Engine.saveAll(); stopSelf() }
             return
         }
@@ -130,12 +131,12 @@ class TorrentService : Service() {
             work.size > 1 -> {
                 val size = work.sumOf { it.size }
                 val p = if (size > 0) work.sumOf { it.done } * 100 / size else 0
-                build("Загружается: ${work.size}", "$p% · $speed", p.toInt())
+                build(str(R.string.n_downloading, work.size), "$p% · $speed", p.toInt())
             }
-            active.any { it.phase == Phase.Waiting } -> build("Ожидание Wi-Fi", "Загрузки продолжатся сами", -1)
+            active.any { it.phase == Phase.Waiting } -> build(str(R.string.waiting_wifi), str(R.string.will_resume), -1)
             active.any { it.phase == Phase.Seeding } ->
-                build("Раздаётся: ${active.count { it.phase == Phase.Seeding }}", speed, -1)
-            else -> build("В очереди: ${active.size}", "", -1)
+                build(str(R.string.n_seeding, active.count { it.phase == Phase.Seeding }), speed, -1)
+            else -> build(str(R.string.n_queued, active.size), "", -1)
         }
         getSystemService(NotificationManager::class.java).notify(ID, n)
     }
@@ -150,7 +151,7 @@ class TorrentService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(this))
             .apply { if (progress >= 0) setProgress(100, progress, false) }
-            .addAction(R.drawable.ic_pause, "Приостановить все", PendingIntent.getService(this, 1,
+            .addAction(R.drawable.ic_pause, str(R.string.pause_all), PendingIntent.getService(this, 1,
                 Intent(this, TorrentService::class.java).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE))
             .build()
 
@@ -177,7 +178,7 @@ class TorrentService : Service() {
                 c.startForegroundService(Intent(c, TorrentService::class.java))
                 running = true
             } catch (e: IllegalStateException) {
-                // Приложение в фоне: система не даёт стартовать сервис, попробуем на следующем опросе.
+                // App is in the background and the system refused the start; retry on the next poll.
                 Log.w("Service", "start denied: ${e.message}")
             }
         }

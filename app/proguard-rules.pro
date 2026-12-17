@@ -1,3 +1,3 @@
-# JNI-код libtorrent обращается к Java-классам по именам
+# libtorrent JNI code looks up Java classes by name
 -keep class org.libtorrent4j.swig.** { *; }
 -dontwarn org.libtorrent4j.**

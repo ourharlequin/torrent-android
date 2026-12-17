@@ -10,7 +10,7 @@ val keys = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-// Телефон — arm64. Для эмулятора на ПК: gradlew assembleRelease -Px86
+// Phones use arm64. For a desktop emulator: gradlew assembleRelease -Px86
 val emulator = project.hasProperty("x86")
 
 android {
@@ -20,8 +20,8 @@ android {
         applicationId = "app.torrent.client"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         ndk { abiFilters += if (emulator) "x86_64" else "arm64-v8a" }
     }
     signingConfigs {

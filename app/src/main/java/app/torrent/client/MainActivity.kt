@@ -43,10 +43,10 @@ class MainActivity : ComponentActivity() {
     private val pickTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri ?: return@registerForActivityResult
         val path = treeToPath(this, uri)
-        if (path == null) { toast("Эта папка не поддерживается"); return@registerForActivityResult }
+        if (path == null) { toast(str(R.string.folder_unsupported)); return@registerForActivityResult }
         if (Environment.isExternalStorageManager()) useFolder(path) else {
             wantedFolder = path
-            toast("Для своей папки нужен доступ ко всем файлам")
+            toast(str(R.string.folder_needs_access))
             startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
         }
     }
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 Engine.duplicate.collect { source ->
                     if (source == null) return@collect
-                    if (pending?.source == source) { pending = null; toast("Этот торрент уже есть в списке") }
+                    if (pending?.source == source) { pending = null; toast(str(R.string.already_added)) }
                     Engine.duplicate.value = null
                 }
             }
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
 
     fun openText(text: String): Boolean {
         val p = Engine.parseMagnet(text)
-        if (p == null) toast("Это не magnet-ссылка") else show(p)
+        if (p == null) toast(str(R.string.not_magnet)) else show(p)
         return p != null
     }
 
@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                     Log.w("Main", "open $uri", e); null
                 }
             }
-            if (p == null) toast("Это не торрент-файл или он повреждён") else show(p)
+            if (p == null) toast(str(R.string.bad_torrent)) else show(p)
         }
     }
 

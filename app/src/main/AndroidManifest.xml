@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Запрашивается, только если выбрать свою папку вместо «Загрузок» -->
+    <!-- Requested only when the user picks a folder other than Downloads -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
@@ -19,7 +19,8 @@
         android:name=".App"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Торрент"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
@@ -46,7 +47,7 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/x-bittorrent" />
             </intent-filter>
-            <!-- Файловые менеджеры и мессенджеры часто отдают .torrent без правильного типа -->
+            <!-- File managers and messengers often send .torrent files without the proper type -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -79,7 +80,7 @@
                 android:value="BitTorrent downloads and seeding started by the user" />
         </service>
 
-        <!-- Продолжает загрузки после перезагрузки телефона и обновления приложения -->
+        <!-- Resumes downloads after a reboot or an app update -->
         <receiver
             android:name=".BootReceiver"
             android:exported="false">

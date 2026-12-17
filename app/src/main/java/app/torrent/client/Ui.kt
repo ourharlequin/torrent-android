@@ -72,7 +72,7 @@ fun AppUi(a: MainActivity) {
     }
 }
 
-// ---------- общие элементы ----------
+// ---------- shared elements ----------
 
 @Composable
 private fun Ico(@DrawableRes id: Int, label: String?, tint: Color = LocalContentColor.current, size: Dp = 24.dp) =
@@ -116,18 +116,18 @@ private fun Thumb(t: Torrent) {
 }
 
 private fun statusText(t: Torrent) = when (t.phase) {
-    Phase.Metadata -> "Получение данных о торренте…"
-    Phase.Checking -> "Проверка файлов ${percent(t.progress)}"
-    Phase.Queued -> "В очереди"
-    Phase.Waiting -> "Ожидание Wi-Fi"
-    Phase.Paused -> "Пауза"
-    Phase.Seeding -> "Раздача"
-    Phase.Done -> "Завершено"
-    Phase.Error -> "Ошибка: ${t.error}"
-    Phase.Downloading -> if (t.peers == 0) "Поиск пиров" else "Загрузка"
+    Phase.Metadata -> str(R.string.st_metadata)
+    Phase.Checking -> str(R.string.st_checking, percent(t.progress))
+    Phase.Queued -> str(R.string.st_queued)
+    Phase.Waiting -> str(R.string.waiting_wifi)
+    Phase.Paused -> str(R.string.st_paused)
+    Phase.Seeding -> str(R.string.st_seeding)
+    Phase.Done -> str(R.string.completed)
+    Phase.Error -> str(R.string.st_error, t.error)
+    Phase.Downloading -> if (t.peers == 0) str(R.string.st_peers) else str(R.string.st_downloading)
 }
 
-// ---------- список ----------
+// ---------- list ----------
 
 @Composable
 private fun ListScreen(a: MainActivity, all: List<Torrent>?) {
@@ -149,26 +149,26 @@ private fun ListScreen(a: MainActivity, all: List<Torrent>?) {
 
     Column(Modifier.fillMaxSize()) {
         when {
-            selecting -> TopBar("Выбрано: ${selected.size}",
-                nav = { IcoButton(R.drawable.ic_close, "Отменить выбор") { picked = emptySet() } }) {
-                TextButton({ picked = shown.map { it.key }.toSet() }) { Text("Выбрать все", fontSize = 16.sp) }
+            selecting -> TopBar(str(R.string.n_selected, selected.size),
+                nav = { IcoButton(R.drawable.ic_close, str(R.string.clear_selection)) { picked = emptySet() } }) {
+                TextButton({ picked = shown.map { it.key }.toSet() }) { Text(str(R.string.select_all), fontSize = 16.sp) }
             }
             query != null -> Row(Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                IcoButton(R.drawable.ic_back, "Закрыть поиск") { query = null }
-                TextField(query!!, { query = it }, Modifier.weight(1f), placeholder = { Text("Поиск") }, singleLine = true,
+                IcoButton(R.drawable.ic_back, str(R.string.close_search)) { query = null }
+                TextField(query!!, { query = it }, Modifier.weight(1f), placeholder = { Text(str(R.string.search)) }, singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
             }
-            else -> TopBar("Торрент") {
-                IcoButton(R.drawable.ic_search, "Поиск") { query = "" }
-                IcoButton(R.drawable.ic_settings, "Настройки") { a.screen = Screen.Settings }
+            else -> TopBar(str(R.string.app_name)) {
+                IcoButton(R.drawable.ic_search, str(R.string.search)) { query = "" }
+                IcoButton(R.drawable.ic_settings, str(R.string.settings)) { a.screen = Screen.Settings }
                 Box {
-                    IcoButton(R.drawable.ic_add, "Добавить торрент") { menu = true }
+                    IcoButton(R.drawable.ic_add, str(R.string.add_torrent)) { menu = true }
                     DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text("Открыть .torrent файл") }, { menu = false; a.chooseFile() },
+                        DropdownMenuItem({ Text(str(R.string.open_file)) }, { menu = false; a.chooseFile() },
                             leadingIcon = { Ico(R.drawable.ic_file, null) })
-                        DropdownMenuItem({ Text("Вставить magnet-ссылку") }, { menu = false; magnet = true },
+                        DropdownMenuItem({ Text(str(R.string.paste_magnet)) }, { menu = false; magnet = true },
                             leadingIcon = { Ico(R.drawable.ic_link, null) })
                     }
                 }
@@ -176,7 +176,7 @@ private fun ListScreen(a: MainActivity, all: List<Torrent>?) {
         }
 
         PrimaryTabRow(tab, containerColor = Color.Transparent) {
-            listOf("Все", "В процессе", "Завершено").forEachIndexed { i, s ->
+            listOf(str(R.string.tab_all), str(R.string.tab_active), str(R.string.completed)).forEachIndexed { i, s ->
                 Tab(tab == i, { tab = i }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     text = { Text(s, fontSize = 15.sp, maxLines = 1) })
             }
@@ -184,12 +184,12 @@ private fun ListScreen(a: MainActivity, all: List<Torrent>?) {
 
         if (items.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("${listOf("Все", "В процессе", "Завершено")[tab]} (${shown.size})", Modifier.weight(1f), fontSize = 14.sp)
+            Text("${listOf(str(R.string.tab_all), str(R.string.tab_active), str(R.string.completed))[tab]} (${shown.size})", Modifier.weight(1f), fontSize = 14.sp)
             val anyRunning = items.any { !it.stopped }
             FilledTonalButton({ if (anyRunning) Engine.pauseAll() else Engine.setRunning(items.map { it.key }, true) }) {
                 Ico(if (anyRunning) R.drawable.ic_pause else R.drawable.ic_play, null, size = 18.dp)
                 Spacer(Modifier.width(8.dp))
-                Text(if (anyRunning) "Приостановить все" else "Продолжить все")
+                Text(if (anyRunning) str(R.string.pause_all) else str(R.string.resume_all))
             }
         }
 
@@ -197,7 +197,7 @@ private fun ListScreen(a: MainActivity, all: List<Torrent>?) {
             when {
                 all == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 items.isEmpty() -> Empty(a) { magnet = true }
-                shown.isEmpty() -> Text(if (query.isNullOrBlank()) "Здесь пока пусто" else "Ничего не найдено",
+                shown.isEmpty() -> Text(if (query.isNullOrBlank()) str(R.string.empty_tab) else str(R.string.not_found),
                     Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
@@ -216,10 +216,10 @@ private fun ListScreen(a: MainActivity, all: List<Torrent>?) {
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ActionPill(R.drawable.ic_pause, "Приостановить") { Engine.setRunning(selected, false); picked = emptySet() }
-                ActionPill(R.drawable.ic_play, "Продолжить") { Engine.setRunning(selected, true); picked = emptySet() }
-                ActionPill(R.drawable.ic_share, "Поделиться magnet-ссылкой") { a.share(selected) }
-                ActionPill(R.drawable.ic_delete, "Удалить") { deleting = true }
+                ActionPill(R.drawable.ic_pause, str(R.string.pause)) { Engine.setRunning(selected, false); picked = emptySet() }
+                ActionPill(R.drawable.ic_play, str(R.string.resume)) { Engine.setRunning(selected, true); picked = emptySet() }
+                ActionPill(R.drawable.ic_share, str(R.string.share_magnet)) { a.share(selected) }
+                ActionPill(R.drawable.ic_delete, str(R.string.delete)) { deleting = true }
             }
         }
     }
@@ -238,13 +238,13 @@ private fun RowScope.ActionPill(@DrawableRes id: Int, label: String, onClick: ()
 @Composable
 private fun Empty(a: MainActivity, onMagnet: () -> Unit) = Column(
     Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-    Text("Нет загрузок", fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(str(R.string.no_downloads), fontSize = 20.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(8.dp))
-    Text("Откройте .torrent файл или magnet-ссылку в любом приложении либо добавьте здесь.",
+    Text(str(R.string.empty_hint),
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     Spacer(Modifier.height(24.dp))
-    Button(a::chooseFile) { Text("Открыть .torrent файл") }
-    TextButton(onMagnet) { Text("Вставить magnet-ссылку") }
+    Button(a::chooseFile) { Text(str(R.string.open_file)) }
+    TextButton(onMagnet) { Text(str(R.string.paste_magnet)) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -269,7 +269,7 @@ private fun TorrentCard(
             }
             if (selecting) Checkbox(checked, { onLong() })
             else IcoButton(if (t.stopped) R.drawable.ic_play else R.drawable.ic_pause,
-                if (t.stopped) "Продолжить" else "Приостановить") { Engine.setRunning(listOf(t.key), t.stopped) }
+                if (t.stopped) str(R.string.resume) else str(R.string.pause)) { Engine.setRunning(listOf(t.key), t.stopped) }
         }
     }
 }
@@ -289,41 +289,41 @@ private fun StatusLine(t: Torrent) = Row(verticalAlignment = Alignment.CenterVer
         }
         t.phase == Phase.Downloading && t.down > 0 -> {
             T("${size(t.done)}/${size(t.size)} · ")
-            Ico(R.drawable.ic_download, "Скорость", size = 14.dp)
+            Ico(R.drawable.ic_download, str(R.string.speed), size = 14.dp)
             T(" ${speed(t.down.toLong())} · ")
-            Ico(R.drawable.ic_clock, "Осталось", size = 14.dp)
+            Ico(R.drawable.ic_clock, str(R.string.time_left), size = 14.dp)
             T(" ${eta(t.eta)}")
         }
         else -> T("${size(t.done)}/${size(t.size)} · ${statusText(t)}")
     }
 }
 
-// ---------- диалоги ----------
+// ---------- dialogs ----------
 
 @Composable
 private fun DeleteDialog(list: List<Torrent>, close: () -> Unit, done: () -> Unit) {
     var files by remember { mutableStateOf(false) }
     AlertDialog(
         close,
-        title = { Text("Удалить выбранные торренты?") },
+        title = { Text(str(R.string.delete_title)) },
         text = {
             Column {
-                Text("Будет удалено торрентов: ${list.size}. Связанных файлов: ${list.sumOf { it.fileCount }}.")
+                Text(str(R.string.delete_text, list.size, list.sumOf { it.fileCount }))
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { files = !files },
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(files, { files = it })
-                    Text("Также удалить загруженные файлы", color = MaterialTheme.colorScheme.onSurface)
+                    Text(str(R.string.delete_files), color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         },
         confirmButton = {
             TextButton({ Engine.remove(list.map { it.key }, files); close(); done() }) {
-                Text("Удалить", fontWeight = FontWeight.Bold)
+                Text(str(R.string.delete), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(close) { Text("Отмена", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(close) { Text(str(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         },
     )
 }
@@ -334,12 +334,12 @@ private fun MagnetDialog(a: MainActivity, close: () -> Unit) {
     LaunchedEffect(Unit) { if (text.isEmpty()) text = a.clipboardMagnet() }
     AlertDialog(
         close,
-        title = { Text("Magnet-ссылка") },
+        title = { Text(str(R.string.magnet_link)) },
         text = {
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("magnet:?xt=…") }, maxLines = 5)
         },
-        confirmButton = { TextButton({ if (a.openText(text)) close() }, enabled = text.isNotBlank()) { Text("Добавить") } },
-        dismissButton = { TextButton(close) { Text("Отмена") } },
+        confirmButton = { TextButton({ if (a.openText(text)) close() }, enabled = text.isNotBlank()) { Text(str(R.string.add)) } },
+        dismissButton = { TextButton(close) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -367,22 +367,22 @@ private fun AddSheet(a: MainActivity, opened: Pending) {
                 Ico(R.drawable.ic_folder, null, c.primary)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(shortPath(a.folder), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-                    if (free >= 0) Text("Свободно ${size(free)}", fontSize = 12.sp,
+                    if (free >= 0) Text(str(R.string.free_space, size(free)), fontSize = 12.sp,
                         color = if (total > free) c.error else c.onSurfaceVariant)
                 }
-                Text("Изменить", color = c.primary, fontSize = 14.sp)
+                Text(str(R.string.change), color = c.primary, fontSize = 14.sp)
             }
             if (p.files.isEmpty()) Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                Text("Ищем список файлов у раздающих. Можно не ждать: тогда скачается всё, а лишнее отключите позже.",
+                Text(str(R.string.looking_up),
                     Modifier.padding(start = 14.dp), color = c.onSurfaceVariant, fontSize = 14.sp)
             }
             else {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Выбрано ${wanted.size} из ${p.files.size} · ${size(total)}", Modifier.weight(1f), fontSize = 14.sp)
+                    Text(str(R.string.selected_of, wanted.size, p.files.size, size(total)), Modifier.weight(1f), fontSize = 14.sp)
                     if (p.files.size > 1) TextButton({
                         wanted = if (wanted.size == p.files.size) emptySet() else p.files.map { it.index }.toSet()
-                    }) { Text(if (wanted.size == p.files.size) "Снять все" else "Выбрать все") }
+                    }) { Text(if (wanted.size == p.files.size) str(R.string.select_none) else str(R.string.select_all)) }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(p.files, { it.index }) { f ->
@@ -397,16 +397,16 @@ private fun AddSheet(a: MainActivity, opened: Pending) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(a::cancelPending, Modifier.weight(1f)) { Text("Отмена") }
-                Button({ a.confirm(p, wanted) }, Modifier.weight(1f), enabled = p.files.isEmpty() || wanted.isNotEmpty()) { Text("Скачать") }
+                OutlinedButton(a::cancelPending, Modifier.weight(1f)) { Text(str(R.string.cancel)) }
+                Button({ a.confirm(p, wanted) }, Modifier.weight(1f), enabled = p.files.isEmpty() || wanted.isNotEmpty()) { Text(str(R.string.download)) }
             }
         }
     }
 }
 
-private fun shortPath(p: String) = p.replaceFirst("/storage/emulated/0/", "Память телефона/")
+private fun shortPath(p: String) = p.replaceFirst("/storage/emulated/0/", str(R.string.phone_storage) + "/")
 
-// ---------- торрент ----------
+// ---------- torrent ----------
 
 @Composable
 private fun DetailScreen(a: MainActivity, key: String, all: List<Torrent>?) {
@@ -423,9 +423,9 @@ private fun DetailScreen(a: MainActivity, key: String, all: List<Torrent>?) {
     val c = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize()) {
-        TopBar(t.name, nav = { IcoButton(R.drawable.ic_back, "Назад", onClick = back) }) {
-            IcoButton(R.drawable.ic_share, "Поделиться magnet-ссылкой") { a.share(listOf(key)) }
-            IcoButton(R.drawable.ic_delete, "Удалить") { deleting = true }
+        TopBar(t.name, nav = { IcoButton(R.drawable.ic_back, str(R.string.back), onClick = back) }) {
+            IcoButton(R.drawable.ic_share, str(R.string.share_magnet)) { a.share(listOf(key)) }
+            IcoButton(R.drawable.ic_delete, str(R.string.delete)) { deleting = true }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             item {
@@ -435,23 +435,23 @@ private fun DetailScreen(a: MainActivity, key: String, all: List<Torrent>?) {
                         Text(percent(t.progress), Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Info("Состояние", statusText(t), if (t.phase == Phase.Error) c.error else c.onSurface)
-                    if (t.size > 0) Info("Скачано", "${size(t.done)} из ${size(t.size)}")
-                    if (t.phase == Phase.Downloading) Info("Осталось", eta(t.eta))
-                    Info("Скорость", "↓ ${speed(t.down.toLong())}   ↑ ${speed(t.up.toLong())}")
-                    Info("Подключено", "пиров ${t.peers}, из них сидов ${t.seeds}")
-                    Info("Отдано", size(t.uploaded))
-                    Info("Папка", shortPath(t.savePath))
+                    Info(str(R.string.status), statusText(t), if (t.phase == Phase.Error) c.error else c.onSurface)
+                    if (t.size > 0) Info(str(R.string.downloaded), str(R.string.x_of_y, size(t.done), size(t.size)))
+                    if (t.phase == Phase.Downloading) Info(str(R.string.time_left), eta(t.eta))
+                    Info(str(R.string.speed), "↓ ${speed(t.down.toLong())}   ↑ ${speed(t.up.toLong())}")
+                    Info(str(R.string.connected), str(R.string.peers_seeds, t.peers, t.seeds))
+                    Info(str(R.string.uploaded), size(t.uploaded))
+                    Info(str(R.string.folder), shortPath(t.savePath))
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
                         Button({ Engine.setRunning(listOf(key), t.stopped) }, Modifier.weight(1f)) {
-                            Text(if (t.stopped) (if (t.finished) "Раздавать" else "Продолжить") else "Приостановить")
+                            Text(if (t.stopped) (if (t.finished) str(R.string.seed) else str(R.string.resume)) else str(R.string.pause))
                         }
-                        OutlinedButton({ Engine.recheck(key) }, Modifier.weight(1f)) { Text("Проверить файлы", maxLines = 1) }
+                        OutlinedButton({ Engine.recheck(key) }, Modifier.weight(1f)) { Text(str(R.string.check_files), maxLines = 1) }
                     }
                 }
-                if (!t.finished) SwitchRow("Качать по порядку", "Чтобы смотреть видео, не дожидаясь конца загрузки",
+                if (!t.finished) SwitchRow(str(R.string.sequential), str(R.string.sequential_note),
                     t.sequential) { Engine.setSequential(key, it) }
-                if (files.isNotEmpty()) Text("Файлы (${files.size})", Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp),
+                if (files.isNotEmpty()) Text(str(R.string.files_n, files.size), Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp),
                     fontWeight = FontWeight.SemiBold)
             }
             items(files, { it.index }) { f ->
@@ -461,8 +461,8 @@ private fun DetailScreen(a: MainActivity, key: String, all: List<Torrent>?) {
                     Column(Modifier.weight(1f)) {
                         Text(f.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val state = when {
-                            f.complete -> "нажмите, чтобы открыть"
-                            !f.wanted -> "не скачивать"
+                            f.complete -> str(R.string.tap_to_open)
+                            !f.wanted -> str(R.string.skipped)
                             else -> percent(f.done.toFloat() / f.size)
                         }
                         Text("${size(f.size)} · $state", fontSize = 12.sp, color = c.onSurfaceVariant)
@@ -482,7 +482,7 @@ private fun Info(name: String, value: String, color: Color = MaterialTheme.color
         Text(value, Modifier.weight(1f), fontSize = 14.sp, color = color)
     }
 
-// ---------- настройки ----------
+// ---------- settings ----------
 
 @Composable
 private fun SwitchRow(title: String, note: String, on: Boolean, set: (Boolean) -> Unit) =
@@ -518,25 +518,25 @@ private fun SettingsScreen(a: MainActivity) {
     var wifi by remember { mutableStateOf(Engine.wifiOnly) }
     var seed by remember { mutableStateOf(Engine.seed) }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Настройки", nav = { IcoButton(R.drawable.ic_back, "Назад", onClick = back) })
+        TopBar(str(R.string.settings), nav = { IcoButton(R.drawable.ic_back, str(R.string.back), onClick = back) })
         Column(Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Column(Modifier.fillMaxWidth().clickable(onClick = a::chooseFolder).padding(horizontal = 20.dp, vertical = 10.dp)) {
-                Text("Папка для загрузок")
+                Text(str(R.string.download_folder))
                 Text(shortPath(a.folder), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (a.folder != Engine.defaultFolder)
-                TextButton(a::resetFolder, Modifier.padding(start = 8.dp)) { Text("Вернуть папку по умолчанию") }
-            SwitchRow("Только по Wi-Fi", "Не тратить мобильный интернет", wifi) { wifi = it; Engine.wifiOnly = it }
-            SwitchRow("Раздавать после загрузки", "Если выключить, готовые торренты останавливаются сами", seed) {
+                TextButton(a::resetFolder, Modifier.padding(start = 8.dp)) { Text(str(R.string.reset_folder)) }
+            SwitchRow(str(R.string.wifi_only), str(R.string.wifi_only_note), wifi) { wifi = it; Engine.wifiOnly = it }
+            SwitchRow(str(R.string.seed_after), str(R.string.seed_after_note), seed) {
                 seed = it; Engine.seed = it
             }
-            NumberRow("Скорость загрузки", "КБ/с, 0 — без ограничений", Engine.downLimit, 0) { Engine.downLimit = it }
-            NumberRow("Скорость раздачи", "КБ/с, 0 — без ограничений", Engine.upLimit, 0) { Engine.upLimit = it }
-            NumberRow("Загрузок одновременно", "Остальные ждут в очереди", Engine.maxActive, 1) { Engine.maxActive = it }
+            NumberRow(str(R.string.down_speed), str(R.string.limit_note), Engine.downLimit, 0) { Engine.downLimit = it }
+            NumberRow(str(R.string.up_speed), str(R.string.limit_note), Engine.upLimit, 0) { Engine.upLimit = it }
+            NumberRow(str(R.string.max_active), str(R.string.max_active_note), Engine.maxActive, 1) { Engine.maxActive = it }
             if (!a.batteryFree) Column(Modifier.fillMaxWidth().clickable(onClick = a::freeBattery)
                 .padding(horizontal = 20.dp, vertical = 10.dp)) {
-                Text("Разрешить работу в фоне", color = MaterialTheme.colorScheme.primary)
-                Text("Чтобы система не останавливала долгие загрузки при выключенном экране", fontSize = 13.sp,
+                Text(str(R.string.background), color = MaterialTheme.colorScheme.primary)
+                Text(str(R.string.background_note), fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
